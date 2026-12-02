@@ -29,7 +29,7 @@ function layout(title: string, intro: string, s: Summary, link: string, linkLabe
 ${row('Employee', `${s.employeeName} (${s.employeeId})`)}${row('Leave type', s.leaveType)}${row('Dates', period(s))}${row('Days', String(s.days))}${row('Reason', s.reason)}
 </table>
 <p style="margin-top:20px"><a href="${link}" style="background:#010199;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">${escapeHtml(linkLabel)}</a></p>
-<p style="color:#5B6178;font-size:12px">Automated message from the Invendis People Portal.</p></div>`;
+<p style="color:#5B6178;font-size:12px">Automated message from the Invendis Employee Portal.</p></div>`;
 }
 
 export const subject = (event: string, s: Summary) =>
@@ -63,3 +63,17 @@ export const withdrawn = (s: Summary, appUrl: string) =>
   );
 
 export type { Summary };
+
+export const passwordLink = (name: string, link: string, purpose: 'setup' | 'reset', validHours: number) => {
+  const title = purpose === 'setup' ? 'Set your portal password' : 'Reset your portal password';
+  return `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#1B1F33">
+<h2 style="color:#010199;margin:0 0 12px">${escapeHtml(title)}</h2>
+<p>Hi ${escapeHtml(name)},</p>
+<p>${
+    purpose === 'setup'
+      ? 'Use the button below to choose a password for the Invendis Employee Portal. You can then sign in with your work email and password.'
+      : 'We received a request to reset your Employee Portal password. If this was you, use the button below. If not, you can ignore this email.'
+  }</p>
+<p style="margin-top:20px"><a href="${escapeHtml(link)}" style="background:#010199;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">${escapeHtml(title)}</a></p>
+<p style="color:#5B6178;font-size:12px">This link works once and expires in ${validHours} hours. Automated message from the Invendis Employee Portal.</p></div>`;
+};

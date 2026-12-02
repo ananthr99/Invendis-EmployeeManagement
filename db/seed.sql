@@ -59,3 +59,10 @@ INSERT INTO settings (key, value) VALUES
   ('proration_cutoff_day', '15'),
   ('proration_rounding', '0.5'),
   ('reminder_after_working_days', '2');
+
+-- Local only: every demo user can also sign in with email + password "Portal@2026".
+INSERT INTO employee_credentials (employee_id, password_hash) VALUES
+  (902, 'pbkdf2-sha256$100000$RX03B1PoJMl8KH+DN826UQ==$bWAhcRRzoQbQh8tLinQ1Q5eTSepyMnEt+248zuggNXk='),
+  (900, 'pbkdf2-sha256$100000$Ncttoc6cbSqJjXeesFO2Rw==$nll1spoo9bVG1X9kD3mAOIcqsb2FgkCiCxPh2ktOPdI='),
+  (901, 'pbkdf2-sha256$100000$SHjwvyz34kU0PTbPel1qBQ==$arLOQ/97noAmLJLp0mP579m9PjOAW0TTCHSK0btRY+A='),
+  (751, 'pbkdf2-sha256$100000$qkP8qMj7vYt2CBWiZy9rpA==$iwGUvLOcNunc96y+DTtgmmV9Yp6hSZYM+A42chWE+nA=');

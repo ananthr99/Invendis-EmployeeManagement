@@ -4,6 +4,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { AppEnv } from './env';
 import { authenticate } from './middleware/auth';
 import { approvalRoutes } from './routes/approvals';
+import { authRoutes } from './routes/auth';
 import { calendarRoutes } from './routes/calendar';
 import { holidayRoutes } from './routes/holidays';
 import { hrRoutes } from './routes/hr';
@@ -14,6 +15,7 @@ const app = new Hono<AppEnv>().basePath('/api');
 
 app.use(secureHeaders());
 app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
+app.route('/auth', authRoutes); // public: sign in, sign out, forgot/reset password
 app.use('*', authenticate);
 
 export const routes = app

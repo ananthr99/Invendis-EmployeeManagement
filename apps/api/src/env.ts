@@ -1,4 +1,4 @@
-import type { Role } from '@portal/shared';
+import type { AuthMethod, Role } from '@portal/shared';
 
 export interface Env {
   DB: D1Database;
@@ -22,4 +22,4 @@ export interface CurrentUser {
   roles: Role[];
 }
 
-export type AppEnv = { Bindings: Env; Variables: { user: CurrentUser } };
+export type AppEnv = { Bindings: Env; Variables: { user: CurrentUser; authMethod: AuthMethod } };

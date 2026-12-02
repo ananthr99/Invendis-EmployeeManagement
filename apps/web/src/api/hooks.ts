@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ApprovalAction,
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  ForgotPasswordResult,
+  LoginInput,
+  ResetPasswordInput,
   Balance,
   Holiday,
   LeaveApply,
@@ -65,3 +70,29 @@ export const useAct = () =>
   );
 export const useUpdateProfile = () =>
   useInvalidating((d: ProfileUpdate) => api('/me', { method: 'PATCH', json: d }), [['me']]);
+
+// Sign-in (public endpoints)
+export const useLogin = () =>
+  useMutation({
+    mutationFn: (d: LoginInput) => api<{ ok: true }>('/auth/login', { method: 'POST', json: d }),
+  });
+export const useForgotPassword = () =>
+  useMutation({
+    mutationFn: (d: ForgotPasswordInput) =>
+      api<ForgotPasswordResult>('/auth/forgot-password', { method: 'POST', json: d }),
+  });
+export const useResetPassword = () =>
+  useMutation({
+    mutationFn: (d: ResetPasswordInput) =>
+      api<{ ok: true }>('/auth/reset-password', { method: 'POST', json: d }),
+  });
+export const useChangePassword = () =>
+  useInvalidating(
+    (d: ChangePasswordInput) => api<{ ok: true }>('/me/password', { method: 'POST', json: d }),
+    [['me']],
+  );
+export const useSendPasswordLink = () =>
+  useMutation({
+    mutationFn: (employeeId: number) =>
+      api<ForgotPasswordResult>(`/hr/employees/${employeeId}/password-link`, { method: 'POST' }),
+  });

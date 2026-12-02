@@ -4,5 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, proxy: { '/api': 'http://localhost:8788' } },
+  // API_PROXY lets a second dev server point at another API instance (default: wrangler on 8788).
+  server: { port: 5173, proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:8788' } },
 });

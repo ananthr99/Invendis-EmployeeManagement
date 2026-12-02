@@ -68,6 +68,34 @@ export const holidaySchema = z.object({
   locationIds: z.array(z.number().int()).default([]), // empty = all locations
 });
 
+// Sign-in with email + password
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Use at least 8 characters')
+  .max(128, 'Use at most 128 characters')
+  .regex(/[A-Za-z]/, 'Include at least one letter')
+  .regex(/[0-9]/, 'Include at least one number');
+
+export const loginSchema = z.object({
+  email: z.email('Enter your work email').trim().toLowerCase(),
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.email('Enter your work email').trim().toLowerCase(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20, 'This link is not valid').max(200),
+  password: passwordSchema,
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().max(128).optional(),
+  newPassword: passwordSchema,
+});
+
 export type LeaveDraft = z.infer<typeof leaveDraftSchema>;
 export type LeaveApply = z.infer<typeof leaveApplySchema>;
 export type ApprovalAction = z.infer<typeof approvalActionSchema>;
@@ -75,3 +103,7 @@ export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
 export type ProfileUpdateInput = z.input<typeof profileUpdateSchema>;
 export type EmployeeUpsert = z.infer<typeof employeeUpsertSchema>;
 export type HolidayInput = z.infer<typeof holidaySchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

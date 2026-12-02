@@ -21,6 +21,18 @@ export interface Me {
   };
   roles: Role[];
   nav: NavItem[];
+  /** How this session signed in. */
+  authMethod: AuthMethod;
+  /** Whether the employee has set a portal password (for email sign-in). */
+  hasPassword: boolean;
+}
+
+export type AuthMethod = 'microsoft' | 'password' | 'dev';
+
+export interface ForgotPasswordResult {
+  message: string;
+  /** Local development only: the link that would have been emailed. */
+  devLink?: string;
 }
 
 export interface Balance {

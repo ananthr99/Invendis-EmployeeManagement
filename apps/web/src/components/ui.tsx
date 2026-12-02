@@ -1,4 +1,13 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import {
+  cloneElement,
+  useId,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { ApiError } from '../api/client';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -111,6 +120,10 @@ export const StatusBadge = ({ status }: { status: string }) => (
 export const fieldClass =
   'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-2 focus:outline-brand';
 
+/**
+ * Label + control + hint/error. The label is tied to the control by id (not by wrapping), so extra
+ * buttons next to the input (e.g. Show password) don't leak into its accessible name.
+ */
 export function Field({
   label,
   error,
@@ -120,15 +133,28 @@ export function Field({
   label: string;
   error?: string;
   hint?: string;
-  children: ReactNode;
+  children: ReactElement<{ id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }>;
 }) {
+  const auto = useId();
+  const id = children.props.id ?? auto;
+  const noteId = `${id}-note`;
+  const note = error ?? hint;
   return (
-    <label className="flex flex-col gap-1.5 text-sm">
-      <span className="font-semibold text-slate-800">{label}</span>
-      {children}
-      {hint && !error && <span className="text-xs text-muted">{hint}</span>}
-      {error && <span className="text-xs text-red-700">{error}</span>}
-    </label>
+    <div className="flex flex-col gap-1.5 text-sm">
+      <label htmlFor={id} className="font-semibold text-slate-800">
+        {label}
+      </label>
+      {cloneElement(children, {
+        id,
+        'aria-describedby': note ? noteId : undefined,
+        'aria-invalid': error ? true : undefined,
+      })}
+      {note && (
+        <span id={noteId} className={cx('text-xs', error ? 'text-red-700' : 'text-muted')}>
+          {note}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -195,3 +221,36 @@ export const ROLE_LABEL: Record<string, string> = {
   HR: 'HR',
   MGMT: 'Management',
 };
+
+/** Password input with a Show/Hide toggle. Accepts react-hook-form's register() props (incl. ref). */
+export function PasswordInput({
+  className,
+  ref,
+  ...p
+}: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        {...p}
+        ref={ref}
+        type={show ? 'text' : 'password'}
+        className={cx(fieldClass, 'pr-16', className)}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-label={show ? 'Hide password' : 'Show password'}
+        className="absolute inset-y-0 right-1 my-1 rounded-md px-2.5 text-xs font-semibold text-brand hover:bg-brand-soft"
+      >
+        {show ? 'Hide' : 'Show'}
+      </button>
+    </div>
+  );
+}
+
+export const SuccessText = ({ children }: { children: ReactNode }) => (
+  <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+    {children}
+  </p>
+);

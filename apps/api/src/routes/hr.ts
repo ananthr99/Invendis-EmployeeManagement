@@ -7,6 +7,8 @@ import { permit } from '../middleware/auth';
 import * as employees from '../repos/employees';
 import * as holidays from '../repos/holidays';
 import { auditStmt } from '../repos/outbox';
+import { passwordHashOf } from '../repos/auth';
+import { sendPasswordLink } from '../services/authService';
 
 export const hrRoutes = new Hono<AppEnv>()
   .get('/lookups', permit('employees:read'), async (c) => c.json(await employees.lookups(c.env.DB)))
@@ -32,6 +34,18 @@ export const hrRoutes = new Hono<AppEnv>()
       auditStmt(c.env.DB, user.id, 'employee.saved', 'employee', body.id, body),
     ]);
     return c.json({ ok: true });
+  })
+  .post('/employees/:id/password-link', permit('employees:write'), async (c) => {
+    const id = Number(c.req.param('id'));
+    const emp = await employees.profile(c.env.DB, id);
+    if (!emp || emp.employmentStatus === 'exited') fail(404, 'Employee not found');
+    const hasPassword = (await passwordHashOf(c.env.DB, id)) !== null;
+    const devLink = await sendPasswordLink(
+      c.env,
+      { employeeId: id, email: emp!.email, fullName: emp!.fullName, hasPassword },
+      c.get('user').id,
+    );
+    return c.json({ message: `Password link emailed to ${emp!.email}.`, devLink });
   })
   .post('/holidays', permit('holidays:write'), validate('json', holidaySchema), async (c) => {
     const id = await holidays.create(c.env.DB, c.req.valid('json'));

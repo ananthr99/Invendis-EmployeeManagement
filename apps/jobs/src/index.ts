@@ -113,9 +113,20 @@ export async function queueReminders(env: Env): Promise<number> {
   return results.length;
 }
 
+/** Deletes expired sign-in sessions and password links (kept 30 days for the audit trail). */
+export async function cleanupAuth(env: Env): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM sessions WHERE expires_at < datetime('now')`),
+    env.DB.prepare(`DELETE FROM password_tokens WHERE expires_at < datetime('now', '-30 days')`),
+  ]);
+}
+
 export default {
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    if (event.cron === '30 3 * * *') ctx.waitUntil(queueReminders(env));
+    if (event.cron === '30 3 * * *') {
+      ctx.waitUntil(queueReminders(env));
+      ctx.waitUntil(cleanupAuth(env));
+    }
     ctx.waitUntil(flushOutbox(env).then((r) => console.log('outbox', r)));
   },
 } satisfies ExportedHandler<Env>;
