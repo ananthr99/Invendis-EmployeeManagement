@@ -169,3 +169,28 @@ export interface HolidayAdminRow {
   name: string;
   locationIds: number[];
 }
+
+export interface TeamCalendar {
+  month: string; // YYYY-MM
+  scope: 'team' | 'all';
+  members: {
+    id: number;
+    fullName: string;
+    designation: string | null;
+    weeklyOff: string;
+    locationId: number | null;
+  }[];
+  entries: {
+    requestId: number;
+    employeeId: number;
+    leaveType: string;
+    from: string;
+    to: string;
+    fromHalf: 'full' | 'second';
+    toHalf: 'full' | 'first';
+    days: number;
+    status: 'pending' | 'approved';
+  }[];
+  /** locationIds empty = all locations */
+  holidays: { date: string; name: string; locationIds: number[] }[];
+}
