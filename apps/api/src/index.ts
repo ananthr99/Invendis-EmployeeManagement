@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import type { AppEnv } from './env';
 import { authenticate } from './middleware/auth';
+import { adminRoutes } from './routes/admin';
 import { approvalRoutes } from './routes/approvals';
 import { authRoutes } from './routes/auth';
 import { calendarRoutes } from './routes/calendar';
@@ -24,7 +25,8 @@ export const routes = app
   .route('/approvals', approvalRoutes)
   .route('/calendar', calendarRoutes)
   .route('/holidays', holidayRoutes)
-  .route('/hr', hrRoutes);
+  .route('/hr', hrRoutes)
+  .route('/admin', adminRoutes);
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();

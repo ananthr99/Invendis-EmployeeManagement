@@ -194,3 +194,27 @@ export interface TeamCalendar {
   /** locationIds empty = all locations */
   holidays: { date: string; name: string; locationIds: number[] }[];
 }
+
+/** One employee's year-end movement (preview and result). */
+export interface YearEndLine {
+  employeeId: number;
+  fullName: string;
+  onProbation: boolean;
+  clClosing: number;
+  clLapse: number;
+  clOpening: number;
+  plClosing: number;
+  daysWorked: number;
+  plCarry: number;
+  plLapse: number;
+  plCredit: number;
+  plOpening: number;
+}
+
+export interface YearEndPreview {
+  year: number;
+  alreadyRun: { ranAt: string; ranByName: string | null } | null;
+  /** Requests in the year still awaiting approval: must be decided first. */
+  pendingRequests: number;
+  lines: YearEndLine[];
+}

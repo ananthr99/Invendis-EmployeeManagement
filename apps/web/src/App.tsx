@@ -3,6 +3,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './components/Layout';
 import { RequireAccess } from './components/RequireAccess';
 import ApplyLeave from './pages/ApplyLeave';
+import YearEnd from './pages/admin/YearEnd';
 import Approvals from './pages/Approvals';
 import Dashboard from './pages/Dashboard';
 import Holidays from './pages/Holidays';
@@ -83,7 +84,7 @@ const buildRouter = () =>
           path: '/admin/year-end',
           element: (
             <RequireAccess permission="year-end:run">
-              <Placeholder title="Year-end" />
+              <YearEnd />
             </RequireAccess>
           ),
         },

@@ -65,8 +65,8 @@ export const useSaveEmployee = () =>
   useInvalidating(
     ({ mode, data }: { mode: 'create' | 'update'; data: EmployeeUpsert }) =>
       mode === 'create'
-        ? api('/hr/employees', { method: 'POST', json: data })
-        : api(`/hr/employees/${data.id}`, { method: 'PUT', json: data }),
+        ? api<{ clCredited: number }>('/hr/employees', { method: 'POST', json: data })
+        : api<{ clCredited: number }>(`/hr/employees/${data.id}`, { method: 'PUT', json: data }),
     [['employees'], ['employee'], ['me']],
   );
 

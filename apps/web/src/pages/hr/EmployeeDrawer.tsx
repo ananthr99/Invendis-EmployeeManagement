@@ -111,8 +111,11 @@ export function EmployeeDrawer({
 
   const onSubmit = handleSubmit(async (data) => {
     try {
-      await save.mutateAsync({ mode, data });
-      onSaved(`${data.fullName} ${mode === 'create' ? 'added' : 'saved'}.`);
+      const r = await save.mutateAsync({ mode, data });
+      const credit = r.clCredited
+        ? ` ${r.clCredited} day${r.clCredited === 1 ? '' : 's'} of CL credited (pro-rata for the rest of the year).`
+        : '';
+      onSaved(`${data.fullName} ${mode === 'create' ? 'added' : 'saved'}.${credit}`);
     } catch (e) {
       // The banner shows save.error; also put field-level messages (e.g. "Already in use") on the field.
       if (e instanceof ApiError && Array.isArray(e.details))

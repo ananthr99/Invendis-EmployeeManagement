@@ -37,14 +37,12 @@ export const hrRoutes = new Hono<AppEnv>()
     return c.json(e!);
   })
   .post('/employees', permit('employees:write'), validate('json', employeeUpsertSchema), async (c) => {
-    await employeeService.save(c.env, c.get('user'), c.req.valid('json'), 'create');
-    return c.json({ ok: true }, 201);
+    return c.json(await employeeService.save(c.env, c.get('user'), c.req.valid('json'), 'create'), 201);
   })
   .put('/employees/:id', permit('employees:write'), validate('json', employeeUpsertSchema), async (c) => {
     const body = c.req.valid('json');
     if (body.id !== Number(c.req.param('id'))) fail(400, 'The employee code cannot be changed');
-    await employeeService.save(c.env, c.get('user'), body, 'update');
-    return c.json({ ok: true });
+    return c.json(await employeeService.save(c.env, c.get('user'), body, 'update'));
   })
   .post('/employees/:id/password-link', permit('employees:write'), async (c) => {
     const id = Number(c.req.param('id'));

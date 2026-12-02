@@ -68,3 +68,23 @@ export function yearEnd(i: YearEndInput): YearEndResult {
     plOpening: plCarry + plCredit,
   };
 }
+
+/**
+ * Working days between two dates (inclusive): excludes the employee's weekly offs and holidays.
+ * Used for "days worked" in the PL accrual (working days minus approved leave).
+ */
+export function workingDays(
+  from: IsoDate,
+  to: IsoDate,
+  weeklyOff: readonly number[],
+  holidays: ReadonlySet<IsoDate>,
+): number {
+  if (to < from) return 0;
+  const off = new Set(weeklyOff);
+  let n = 0;
+  for (let d = toDate(from); d <= toDate(to); d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    if (!off.has(d.getUTCDay()) && !holidays.has(iso)) n++;
+  }
+  return n;
+}
