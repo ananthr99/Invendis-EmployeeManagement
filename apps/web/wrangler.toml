@@ -1,0 +1,52 @@
+name = "invendis-portal"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# Local development (wrangler pages dev). The X-Dev-User header is only honoured when ENVIRONMENT = "local".
+[vars]
+ENVIRONMENT = "local"
+APP_URL = "http://localhost:5173"
+ENTRA_TENANT_ID = "00000000-0000-0000-0000-000000000000"
+ENTRA_CLIENT_ID = "00000000-0000-0000-0000-000000000000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "portal-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../db/migrations"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "portal-files"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+APP_URL = "https://employee.invendis.co.in"
+ENTRA_TENANT_ID = "00000000-0000-0000-0000-000000000000"
+ENTRA_CLIENT_ID = "00000000-0000-0000-0000-000000000000"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "portal-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../db/migrations"
+
+[[env.production.r2_buckets]]
+binding = "FILES"
+bucket_name = "portal-files"
+
+[env.preview.vars]
+ENVIRONMENT = "staging"
+APP_URL = "https://staging.invendis-portal.pages.dev"
+ENTRA_TENANT_ID = "00000000-0000-0000-0000-000000000000"
+ENTRA_CLIENT_ID = "00000000-0000-0000-0000-000000000000"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "portal-db-staging"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../db/migrations"
+
+[[env.preview.r2_buckets]]
+binding = "FILES"
+bucket_name = "portal-files-staging"

@@ -1,0 +1,24 @@
+{
+  "name": "@portal/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "^0.9.1",
+    "@portal/leave-rules": "workspace:*",
+    "@portal/shared": "workspace:*",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "vitest": "^4.1.12"
+  }
+}
