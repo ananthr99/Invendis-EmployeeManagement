@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { validate } from '../lib/validate';
-import { can, employeeUpsertSchema, holidaySchema } from '@portal/shared';
+import { employeeUpsertSchema, holidaySchema } from '@portal/shared';
 import type { AppEnv } from '../env';
 import { fail } from '../lib/http';
 import { permit } from '../middleware/auth';
@@ -9,6 +9,7 @@ import * as holidays from '../repos/holidays';
 import { auditStmt } from '../repos/outbox';
 import { passwordHashOf } from '../repos/auth';
 import { sendPasswordLink } from '../services/authService';
+import * as employeeService from '../services/employeeService';
 
 export const hrRoutes = new Hono<AppEnv>()
   .get('/lookups', permit('employees:read'), async (c) => c.json(await employees.lookups(c.env.DB)))
@@ -21,18 +22,19 @@ export const hrRoutes = new Hono<AppEnv>()
       }),
     ),
   )
+  .get('/employees/:id', permit('employees:read'), async (c) => {
+    const e = await employees.detail(c.env.DB, Number(c.req.param('id')));
+    if (!e) fail(404, 'Employee not found');
+    return c.json(e!);
+  })
+  .post('/employees', permit('employees:write'), validate('json', employeeUpsertSchema), async (c) => {
+    await employeeService.save(c.env, c.get('user'), c.req.valid('json'), 'create');
+    return c.json({ ok: true }, 201);
+  })
   .put('/employees/:id', permit('employees:write'), validate('json', employeeUpsertSchema), async (c) => {
-    const user = c.get('user');
     const body = c.req.valid('json');
-    if (body.id !== Number(c.req.param('id'))) fail(400, 'ID mismatch');
-    if (body.managerId === body.id || body.hodId === body.id)
-      fail(400, 'An employee cannot report to themselves');
-    if (body.roles.length && !can(user.roles, 'roles:assign'))
-      fail(403, 'Only admins can assign HR, Admin or Management roles');
-    await c.env.DB.batch([
-      ...employees.upsertStmts(c.env.DB, body),
-      auditStmt(c.env.DB, user.id, 'employee.saved', 'employee', body.id, body),
-    ]);
+    if (body.id !== Number(c.req.param('id'))) fail(400, 'The employee code cannot be changed');
+    await employeeService.save(c.env, c.get('user'), body, 'update');
     return c.json({ ok: true });
   })
   .post('/employees/:id/password-link', permit('employees:write'), async (c) => {

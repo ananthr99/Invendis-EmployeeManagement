@@ -2,6 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ApprovalAction,
   ChangePasswordInput,
+  EmployeeDetail,
+  EmployeeListItem,
+  EmployeeUpsert,
+  Lookups,
   ForgotPasswordInput,
   ForgotPasswordResult,
   LoginInput,
@@ -33,11 +37,31 @@ export const useHolidays = (y = year()) =>
   useQuery({ queryKey: ['holidays', y], queryFn: () => api<Holiday[]>(`/holidays?year=${y}`) });
 export const useApprovals = (scope: 'mine' | 'all') =>
   useQuery({ queryKey: ['approvals', scope], queryFn: () => api<QueueItem[]>(`/approvals?scope=${scope}`) });
-export const useEmployees = (search: string) =>
+export const useEmployees = (search = '', includeExited = false) =>
   useQuery({
-    queryKey: ['employees', search],
-    queryFn: () => api<Record<string, unknown>[]>(`/hr/employees?search=${encodeURIComponent(search)}`),
+    queryKey: ['employees', search, includeExited],
+    queryFn: () =>
+      api<EmployeeListItem[]>(
+        `/hr/employees?search=${encodeURIComponent(search)}&includeExited=${includeExited}`,
+      ),
+    placeholderData: (prev) => prev, // keep the table while typing a search
   });
+export const useEmployee = (id: number | null) =>
+  useQuery({
+    queryKey: ['employee', id],
+    queryFn: () => api<EmployeeDetail>(`/hr/employees/${id}`),
+    enabled: id !== null,
+  });
+export const useLookups = () =>
+  useQuery({ queryKey: ['lookups'], queryFn: () => api<Lookups>('/hr/lookups'), staleTime: 10 * 60_000 });
+export const useSaveEmployee = () =>
+  useInvalidating(
+    ({ mode, data }: { mode: 'create' | 'update'; data: EmployeeUpsert }) =>
+      mode === 'create'
+        ? api('/hr/employees', { method: 'POST', json: data })
+        : api(`/hr/employees/${data.id}`, { method: 'PUT', json: data }),
+    [['employees'], ['employee'], ['me']],
+  );
 
 export const usePreview = () =>
   useMutation({

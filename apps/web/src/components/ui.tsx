@@ -1,6 +1,8 @@
 import {
   cloneElement,
+  useEffect,
   useId,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -165,13 +167,16 @@ export const Loading = () => (
   </p>
 );
 
-/** Messages the API attached to an error: policy issues or per-field validation errors. */
+/**
+ * Extra messages the API attached to an error, e.g. leave-policy issues. Details with a field `path`
+ * are left out: forms show those next to the field.
+ */
 function detailMessages(error: unknown): string[] {
   const d = error instanceof ApiError ? error.details : undefined;
   if (!Array.isArray(d)) return [];
   return d
-    .map((x: unknown) => (x && typeof x === 'object' && 'message' in x ? String(x.message) : null))
-    .filter((m): m is string => !!m);
+    .filter((x: unknown) => x && typeof x === 'object' && 'message' in x && !('path' in x && x.path))
+    .map((x: { message: unknown }) => String(x.message));
 }
 
 export function ErrorText({ error }: { error: unknown }) {
@@ -254,3 +259,56 @@ export const SuccessText = ({ children }: { children: ReactNode }) => (
     {children}
   </p>
 );
+
+/** Side panel over the page (full screen on phones). Escape or the backdrop closes it. */
+export function Drawer({
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    panel.current?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className="relative flex h-full w-full max-w-2xl flex-col bg-white shadow-xl outline-none"
+      >
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <h2 className="text-lg font-bold">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-md px-2 py-1 text-xl leading-none text-muted hover:bg-slate-100"
+          >
+            ×
+          </button>
+        </div>
+        <div className="grow overflow-y-auto px-6 py-5">{children}</div>
+        {footer && <div className="flex flex-wrap gap-3 border-t border-line px-6 py-4">{footer}</div>}
+      </div>
+    </div>
+  );
+}

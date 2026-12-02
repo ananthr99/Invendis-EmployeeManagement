@@ -1,4 +1,5 @@
 import type { NavItem, Role } from './roles';
+import type { EmployeeUpsert } from './schemas';
 
 export interface Me {
   employee: {
@@ -106,4 +107,28 @@ export interface Holiday {
   name: string;
   locations: string[]; // empty = all
   appliesToMe: boolean;
+}
+
+export interface EmployeeListItem {
+  id: number;
+  email: string;
+  fullName: string;
+  designation: string | null;
+  department: string | null;
+  location: string | null;
+  employmentStatus: 'probation' | 'permanent' | 'exited';
+  managerName: string | null;
+  hodName: string | null;
+  /** Comma-separated derived + assigned roles other than employee, e.g. "manager,hr". */
+  roles: string | null;
+}
+
+/** Everything the HR edit drawer needs. */
+export interface EmployeeDetail extends EmployeeUpsert {
+  hasPassword: boolean;
+}
+
+export interface Lookups {
+  departments: { id: number; name: string }[];
+  locations: { id: number; name: string }[];
 }

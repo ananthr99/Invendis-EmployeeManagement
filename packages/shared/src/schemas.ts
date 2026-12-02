@@ -44,23 +44,36 @@ export const profileUpdateSchema = z.object({
   bloodGroup: clearable(z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])),
 });
 
-export const employeeUpsertSchema = z.object({
-  id: z.number().int().positive(),
-  email: z.email(),
-  fullName: z.string().trim().min(2).max(120),
-  designation: z.string().trim().max(120).nullable(),
-  departmentId: z.number().int().nullable(),
-  locationId: z.number().int().nullable(),
-  gender: z.enum(['male', 'female', 'other']).nullable(),
-  employmentStatus: z.enum(['probation', 'permanent', 'exited']),
-  joinedOn: isoDate,
-  confirmedOn: isoDate.nullable(),
-  exitedOn: isoDate.nullable(),
-  managerId: z.number().int().nullable(),
-  hodId: z.number().int().nullable(),
-  weeklyOff: z.string().regex(/^[0-6](,[0-6])*$/),
-  roles: z.array(z.enum(['hr', 'admin', 'management'])).default([]),
-});
+export const employeeUpsertSchema = z
+  .object({
+    id: z.number({ error: 'Enter the employee code' }).int().positive('Enter the employee code'),
+    email: z.email('Enter a valid work email').trim().toLowerCase(),
+    fullName: z.string().trim().min(2, 'Enter the full name').max(120),
+    designation: z.string().trim().max(120).nullable(),
+    departmentId: z.number().int().nullable(),
+    locationId: z.number().int().nullable(),
+    gender: z.enum(['male', 'female', 'other']).nullable(),
+    employmentStatus: z.enum(['probation', 'permanent', 'exited']),
+    joinedOn: isoDate,
+    confirmedOn: isoDate.nullable(),
+    exitedOn: isoDate.nullable(),
+    managerId: z.number().int().nullable(),
+    hodId: z.number().int().nullable(),
+    weeklyOff: z.string().regex(/^[0-6](,[0-6])*$/, 'Pick at least one weekly off day'),
+    roles: z.array(z.enum(['hr', 'admin', 'management'])).default([]),
+  })
+  .superRefine((e, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    if (e.managerId !== null && e.managerId === e.id)
+      issue('managerId', 'An employee cannot report to themselves');
+    if (e.hodId !== null && e.hodId === e.id) issue('hodId', 'An employee cannot be their own HOD');
+    if (e.employmentStatus === 'exited' && !e.exitedOn) issue('exitedOn', 'Enter the exit date');
+    if (e.employmentStatus !== 'exited' && e.exitedOn)
+      issue('exitedOn', 'Clear the exit date, or set status to Exited');
+    if (e.confirmedOn && e.confirmedOn < e.joinedOn)
+      issue('confirmedOn', 'Must be on or after the joining date');
+    if (e.exitedOn && e.exitedOn < e.joinedOn) issue('exitedOn', 'Must be on or after the joining date');
+  });
 
 export const holidaySchema = z.object({
   date: isoDate,
