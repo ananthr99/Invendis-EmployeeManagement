@@ -1,0 +1,21 @@
+name = "invendis-portal-jobs"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[triggers]
+# Every 5 minutes: send queued emails. 03:30 UTC (09:00 IST) daily: reminders for stale approvals.
+crons = ["*/5 * * * *", "30 3 * * *"]
+
+[vars]
+APP_URL = "https://employee.invendis.co.in"
+ENTRA_TENANT_ID = "00000000-0000-0000-0000-000000000000"
+REMINDER_AFTER_DAYS = "2"
+
+# Same database as the web app. Fill in database_id after `wrangler d1 create portal-db`.
+[[d1_databases]]
+binding = "DB"
+database_name = "portal-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../db/migrations"
+
+# Secrets (wrangler secret put): GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET, MAIL_SENDER

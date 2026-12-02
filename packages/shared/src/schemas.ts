@@ -1,0 +1,77 @@
+import { z } from 'zod';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const phone = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9 ()-]{7,20}$/, 'Enter a valid phone number');
+
+const leaveBase = z.object({
+  leaveType: z.string().min(1),
+  from: isoDate,
+  to: isoDate,
+  fromHalf: z.enum(['full', 'second']),
+  toHalf: z.enum(['full', 'first']),
+});
+const validRange = (v: { from: string; to: string }) => v.to >= v.from;
+const rangeError = { message: '"To" must be on or after "From"', path: ['to'] };
+
+export const leaveDraftSchema = leaveBase.refine(validRange, rangeError);
+
+export const leaveApplySchema = leaveBase
+  .extend({
+    reason: z.string().trim().min(3, 'Give a short reason').max(1000),
+    contactPhone: z.union([phone, z.literal('')]).optional(),
+  })
+  .refine(validRange, rangeError);
+
+export const approvalActionSchema = z.object({
+  action: z.enum(['approve', 'reject']),
+  comment: z.string().trim().max(1000).optional(),
+  overrideReason: z.string().trim().min(5).max(500).optional(),
+});
+
+/** Optional profile field: a blank input ('' or spaces) means "clear it" and is stored as null. */
+const clearable = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), schema.nullable().optional());
+
+export const profileUpdateSchema = z.object({
+  mobile: clearable(phone),
+  personalEmail: clearable(z.email('Enter a valid email address')),
+  emergencyName: clearable(z.string().trim().max(120)),
+  emergencyPhone: clearable(phone),
+  address: clearable(z.string().trim().max(500)),
+  bloodGroup: clearable(z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])),
+});
+
+export const employeeUpsertSchema = z.object({
+  id: z.number().int().positive(),
+  email: z.email(),
+  fullName: z.string().trim().min(2).max(120),
+  designation: z.string().trim().max(120).nullable(),
+  departmentId: z.number().int().nullable(),
+  locationId: z.number().int().nullable(),
+  gender: z.enum(['male', 'female', 'other']).nullable(),
+  employmentStatus: z.enum(['probation', 'permanent', 'exited']),
+  joinedOn: isoDate,
+  confirmedOn: isoDate.nullable(),
+  exitedOn: isoDate.nullable(),
+  managerId: z.number().int().nullable(),
+  hodId: z.number().int().nullable(),
+  weeklyOff: z.string().regex(/^[0-6](,[0-6])*$/),
+  roles: z.array(z.enum(['hr', 'admin', 'management'])).default([]),
+});
+
+export const holidaySchema = z.object({
+  date: isoDate,
+  name: z.string().trim().min(2).max(80),
+  locationIds: z.array(z.number().int()).default([]), // empty = all locations
+});
+
+export type LeaveDraft = z.infer<typeof leaveDraftSchema>;
+export type LeaveApply = z.infer<typeof leaveApplySchema>;
+export type ApprovalAction = z.infer<typeof approvalActionSchema>;
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+export type ProfileUpdateInput = z.input<typeof profileUpdateSchema>;
+export type EmployeeUpsert = z.infer<typeof employeeUpsertSchema>;
+export type HolidayInput = z.infer<typeof holidaySchema>;

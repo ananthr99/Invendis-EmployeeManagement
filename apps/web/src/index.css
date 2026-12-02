@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --color-brand: #010199;
+  --color-brand-dark: #000066;
+  --color-brand-soft: #eeeffc;
+  --color-ink: #0f1222;
+  --color-muted: #5b6178;
+  --color-line: #e4e6ef;
+  --color-canvas: #f5f6fa;
+  --color-sidebar: #0b0f2e;
+  --color-accent: #ff1313; /* brand red: small accents only */
+}
+
+body {
+  @apply bg-canvas text-ink antialiased;
+}
