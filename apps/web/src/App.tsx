@@ -1,22 +1,25 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './components/Layout';
 import { RequireAccess } from './components/RequireAccess';
-import ApplyLeave from './pages/ApplyLeave';
-import YearEnd from './pages/admin/YearEnd';
-import Approvals from './pages/Approvals';
+import { Loading } from './components/ui';
 import Dashboard from './pages/Dashboard';
-import Holidays from './pages/Holidays';
-import Balances from './pages/hr/Balances';
-import Employees from './pages/hr/Employees';
-import HolidayAdmin from './pages/hr/HolidayAdmin';
-import MyLeaves from './pages/MyLeaves';
 import NotFound from './pages/NotFound';
-import Placeholder from './pages/Placeholder';
-import Profile from './pages/Profile';
-import ForgotPassword from './pages/auth/ForgotPassword';
-import ResetPassword from './pages/auth/ResetPassword';
-import TeamCalendar from './pages/TeamCalendar';
+
+// Pages other than the dashboard load on first visit, so employees don't download HR/Admin screens.
+const ApplyLeave = lazy(() => import('./pages/ApplyLeave'));
+const YearEnd = lazy(() => import('./pages/admin/YearEnd'));
+const Approvals = lazy(() => import('./pages/Approvals'));
+const Holidays = lazy(() => import('./pages/Holidays'));
+const Balances = lazy(() => import('./pages/hr/Balances'));
+const Employees = lazy(() => import('./pages/hr/Employees'));
+const HolidayAdmin = lazy(() => import('./pages/hr/HolidayAdmin'));
+const MyLeaves = lazy(() => import('./pages/MyLeaves'));
+const Placeholder = lazy(() => import('./pages/Placeholder'));
+const Profile = lazy(() => import('./pages/Profile'));
+const TeamCalendar = lazy(() => import('./pages/TeamCalendar'));
 
 // Built on first render (after sign-in), so it starts from the URL the user is on then.
 const buildRouter = () =>
@@ -103,5 +106,9 @@ const buildRouter = () =>
 
 export default function App() {
   const [router] = useState(buildRouter);
-  return <RouterProvider router={router} />;
+  return (
+    <Suspense fallback={<Loading />}>
+      <RouterProvider router={router} />
+    </Suspense>
+  );
 }
