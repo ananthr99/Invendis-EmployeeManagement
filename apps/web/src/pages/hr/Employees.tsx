@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { can, type EmployeeListItem } from '@portal/shared';
-import { useEmployee, useEmployees, useMe } from '../../api/hooks';
+import { exportEmployees, useEmployee, useEmployees, useMe } from '../../api/hooks';
+import { ImportDrawer } from '../../components/ImportDrawer';
+import { downloadSheet } from '../../lib/excel';
 import {
   Button,
   Card,
@@ -10,6 +12,7 @@ import {
   Loading,
   PageHeader,
   SuccessText,
+  today,
 } from '../../components/ui';
 import { EmployeeDrawer } from './EmployeeDrawer';
 
@@ -45,6 +48,8 @@ export default function Employees() {
   const [search, setSearch] = useState('');
   const [includeExited, setIncludeExited] = useState(false);
   const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const { data, isLoading, error } = useEmployees(search.trim(), includeExited);
 
@@ -60,16 +65,38 @@ export default function Employees() {
         title="Employees"
         subtitle="Reporting lines, roles and leave eligibility"
         actions={
-          canWrite && (
+          <>
             <Button
-              onClick={() => {
-                setFlash(null);
-                setEditing('new');
+              variant="secondary"
+              disabled={exporting}
+              onClick={async () => {
+                setExporting(true);
+                try {
+                  const rows = await exportEmployees(includeExited);
+                  await downloadSheet(`employees-${today()}.xlsx`, [{ name: 'Employees', rows }]);
+                } finally {
+                  setExporting(false);
+                }
               }}
             >
-              + Add employee
+              {exporting ? 'Exporting…' : 'Export'}
             </Button>
-          )
+            {canWrite && (
+              <>
+                <Button variant="secondary" onClick={() => setImporting(true)}>
+                  Import
+                </Button>
+                <Button
+                  onClick={() => {
+                    setFlash(null);
+                    setEditing('new');
+                  }}
+                >
+                  + Add employee
+                </Button>
+              </>
+            )}
+          </>
         }
       />
       {flash && <SuccessText>{flash}</SuccessText>}
@@ -165,6 +192,18 @@ export default function Employees() {
         )}
       </Card>
 
+      {importing && (
+        <ImportDrawer
+          kind="employees"
+          title="Import employees"
+          intro="Add new employees and update existing ones (matched by employee code). Roles are not changed by imports. Tip: Export first to get everyone in the same format."
+          onClose={() => setImporting(false)}
+          onDone={(m) => {
+            setImporting(false);
+            setFlash(m);
+          }}
+        />
+      )}
       {editing === 'new' && <EmployeeDrawer employee={null} onClose={close} onSaved={saved} />}
       {typeof editing === 'number' && <EditDrawer id={editing} onClose={close} onSaved={saved} />}
     </>

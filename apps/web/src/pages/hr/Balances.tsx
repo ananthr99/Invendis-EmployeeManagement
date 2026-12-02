@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { ledgerEntrySchema, type LedgerEntry, type LedgerEntryInput } from '@portal/shared';
 import { useAddLedgerEntry, useBalanceTable, useEmployeeLedger, useLookups } from '../../api/hooks';
+import { ImportDrawer } from '../../components/ImportDrawer';
+import { downloadSheet } from '../../lib/excel';
 import {
   Button,
   Card,
@@ -170,6 +172,8 @@ export default function Balances() {
   const [year, setYear] = useState(thisYear);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<number | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
   const types = useLookups().data?.leaveTypes ?? [];
   const { data, isLoading, error } = useBalanceTable(year, search.trim());
   const close = useCallback(() => setOpen(null), []);
@@ -180,18 +184,52 @@ export default function Balances() {
         title="Leave balances"
         subtitle="Available days per employee. Open someone to see their ledger or record a correction."
         actions={
-          <select
-            aria-label="Year"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
-          >
-            {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
-              <option key={y}>{y}</option>
-            ))}
-          </select>
+          <>
+            <select
+              aria-label="Year"
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+            >
+              {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+            <Button
+              variant="secondary"
+              disabled={!data?.length}
+              onClick={() =>
+                void downloadSheet(`leave-balances-${year}.xlsx`, [
+                  {
+                    name: `Balances ${year}`,
+                    rows: (data ?? []).map((r) => ({
+                      'Employee Code': r.employeeId,
+                      Name: r.fullName,
+                      Department: r.department ?? '',
+                      ...Object.fromEntries(
+                        types.flatMap((t) => {
+                          const b = r.balances[t.code];
+                          return [
+                            [`${t.code} available`, b?.available ?? ''],
+                            [`${t.code} used`, b?.used ?? ''],
+                            [`${t.code} pending`, b?.pending ?? ''],
+                          ];
+                        }),
+                      ),
+                    })),
+                  },
+                ])
+              }
+            >
+              Export
+            </Button>
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              Import opening balances
+            </Button>
+          </>
         }
       />
+      {flash && <SuccessText>{flash}</SuccessText>}
       <input
         type="search"
         aria-label="Search employees"
@@ -265,6 +303,19 @@ export default function Balances() {
           </div>
         )}
       </Card>
+      {importing && (
+        <ImportDrawer
+          kind="balances"
+          title={`Import opening balances for ${year}`}
+          year={year}
+          intro={`Records each row as an opening balance for ${year} (e.g. when moving from the old portal). Anyone who already has an opening balance for that leave type and year is refused, so a file can't be counted twice.`}
+          onClose={() => setImporting(false)}
+          onDone={(m) => {
+            setImporting(false);
+            setFlash(m);
+          }}
+        />
+      )}
       {open !== null && (
         <LedgerDrawer key={`${open}-${year}`} employeeId={open} year={year} onClose={close} />
       )}

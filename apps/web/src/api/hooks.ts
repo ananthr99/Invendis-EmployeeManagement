@@ -8,6 +8,8 @@ import type {
   BalanceRow,
   EmployeeLedger,
   HolidayAdminRow,
+  ImportKind,
+  ImportResult,
   LedgerEntryInput,
   HolidayInput,
   Lookups,
@@ -164,3 +166,21 @@ export const useAddLedgerEntry = () =>
     (d: LedgerEntryInput) => api('/hr/ledger', { method: 'POST', json: d }),
     [['balance-table'], ['ledger'], ['balances']],
   );
+
+// HR: spreadsheet import / export
+export const useImport = (kind: ImportKind) =>
+  useInvalidating(
+    (d: { rows: Record<string, string>[]; dryRun: boolean; year?: number }) =>
+      api<ImportResult>(`/hr/import/${kind}`, { method: 'POST', json: d }),
+    [
+      ['employees'],
+      ['employee'],
+      ['holiday-admin'],
+      ['holidays'],
+      ['balance-table'],
+      ['ledger'],
+      ['balances'],
+    ],
+  );
+export const exportEmployees = (includeExited: boolean) =>
+  api<Record<string, unknown>[]>(`/hr/export/employees?includeExited=${includeExited}`);

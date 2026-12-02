@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { holidaySchema, type HolidayAdminRow, type HolidayInput } from '@portal/shared';
 import { useDeleteHoliday, useHolidayAdmin, useLookups, useSaveHoliday } from '../../api/hooks';
+import { ImportDrawer } from '../../components/ImportDrawer';
 import {
   Button,
   Card,
@@ -142,6 +143,7 @@ export default function HolidayAdmin() {
   const [year, setYear] = useState(thisYear);
   const [editing, setEditing] = useState<HolidayAdminRow | 'new' | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const { data, isLoading, error } = useHolidayAdmin(year);
   const locations = useLookups().data?.locations ?? [];
   const remove = useDeleteHoliday();
@@ -174,6 +176,9 @@ export default function HolidayAdmin() {
                 <option key={y}>{y}</option>
               ))}
             </select>
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              Import
+            </Button>
             <Button
               onClick={() => {
                 setFlash(null);
@@ -238,6 +243,18 @@ export default function HolidayAdmin() {
           ))}
         </ul>
       </Card>
+      {importing && (
+        <ImportDrawer
+          kind="holidays"
+          title="Import holidays"
+          intro="Add a whole year's holidays at once. Holidays already in the calendar (same date and name) are skipped."
+          onClose={() => setImporting(false)}
+          onDone={(m) => {
+            setImporting(false);
+            setFlash(m);
+          }}
+        />
+      )}
       {editing && (
         <HolidayDrawer
           key={editing === 'new' ? 'new' : editing.id}

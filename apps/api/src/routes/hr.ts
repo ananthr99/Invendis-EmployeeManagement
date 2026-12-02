@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
 import { validate } from '../lib/validate';
-import { employeeUpsertSchema, holidaySchema, ledgerEntrySchema, type EmployeeLedger } from '@portal/shared';
+import {
+  employeeUpsertSchema,
+  holidaySchema,
+  importRequestSchema,
+  ledgerEntrySchema,
+  type EmployeeLedger,
+} from '@portal/shared';
 import type { AppEnv } from '../env';
 import { fail, istToday } from '../lib/http';
 import { permit } from '../middleware/auth';
@@ -12,6 +18,7 @@ import { auditStmt } from '../repos/outbox';
 import { passwordHashOf } from '../repos/auth';
 import { sendPasswordLink } from '../services/authService';
 import * as employeeService from '../services/employeeService';
+import * as imports from '../services/importService';
 
 export const hrRoutes = new Hono<AppEnv>()
   .get('/lookups', permit('employees:read'), async (c) => c.json(await employees.lookups(c.env.DB)))
@@ -95,6 +102,30 @@ export const hrRoutes = new Hono<AppEnv>()
       auditStmt(db, c.get('user').id, `ledger.${e.entryType}`, 'employee', e.employeeId, e),
     ]);
     return c.json({ ok: true }, 201);
+  })
+  // Spreadsheet imports. dryRun (default) validates and reports; nothing is written if any row has an error.
+  .get('/export/employees', permit('employees:read'), async (c) =>
+    c.json(await imports.exportEmployees(c.env, c.req.query('includeExited') === 'true')),
+  )
+  .post('/import/employees', permit('employees:write'), validate('json', importRequestSchema), async (c) => {
+    const { rows, dryRun } = c.req.valid('json');
+    return c.json(await imports.importEmployees(c.env, c.get('user'), rows, dryRun));
+  })
+  .post('/import/holidays', permit('holidays:write'), validate('json', importRequestSchema), async (c) => {
+    const { rows, dryRun } = c.req.valid('json');
+    return c.json(await imports.importHolidays(c.env, c.get('user'), rows, dryRun));
+  })
+  .post('/import/balances', permit('ledger:adjust'), validate('json', importRequestSchema), async (c) => {
+    const { rows, dryRun, year } = c.req.valid('json');
+    return c.json(
+      await imports.importBalances(
+        c.env,
+        c.get('user'),
+        rows,
+        year ?? Number(istToday().slice(0, 4)),
+        dryRun,
+      ),
+    );
   })
   .get('/holidays', permit('holidays:write'), async (c) => {
     const year = Number(c.req.query('year') ?? istToday().slice(0, 4));

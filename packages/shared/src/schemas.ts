@@ -95,6 +95,13 @@ export const ledgerEntrySchema = z.object({
   note: z.string().trim().min(3, 'Say why (shown in the ledger)').max(300),
 });
 
+// Spreadsheet imports: rows are parsed in the browser and sent as strings (see imports.ts).
+export const importRequestSchema = z.object({
+  rows: z.array(z.record(z.string(), z.string().max(500))).max(2000),
+  dryRun: z.boolean().default(true),
+  year: z.number().int().optional(), // balances only
+});
+
 // Sign-in with email + password
 
 export const passwordSchema = z
