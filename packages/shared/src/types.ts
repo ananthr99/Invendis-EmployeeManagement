@@ -132,3 +132,11 @@ export interface Lookups {
   departments: { id: number; name: string }[];
   locations: { id: number; name: string }[];
 }
+
+/** Holiday as HR edits it. locationIds empty = applies to all locations. */
+export interface HolidayAdminRow {
+  id: number;
+  date: string;
+  name: string;
+  locationIds: number[];
+}

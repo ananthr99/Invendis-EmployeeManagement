@@ -77,7 +77,7 @@ export const employeeUpsertSchema = z
 
 export const holidaySchema = z.object({
   date: isoDate,
-  name: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2, 'Enter the holiday name').max(80),
   locationIds: z.array(z.number().int()).default([]), // empty = all locations
 });
 

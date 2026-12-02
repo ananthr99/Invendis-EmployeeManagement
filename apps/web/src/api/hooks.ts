@@ -5,6 +5,8 @@ import type {
   EmployeeDetail,
   EmployeeListItem,
   EmployeeUpsert,
+  HolidayAdminRow,
+  HolidayInput,
   Lookups,
   ForgotPasswordInput,
   ForgotPasswordResult,
@@ -120,3 +122,23 @@ export const useSendPasswordLink = () =>
     mutationFn: (employeeId: number) =>
       api<ForgotPasswordResult>(`/hr/employees/${employeeId}/password-link`, { method: 'POST' }),
   });
+
+// HR: holiday calendar
+export const useHolidayAdmin = (y: number) =>
+  useQuery({
+    queryKey: ['holiday-admin', y],
+    queryFn: () => api<HolidayAdminRow[]>(`/hr/holidays?year=${y}`),
+  });
+export const useSaveHoliday = () =>
+  useInvalidating(
+    ({ id, data }: { id: number | null; data: HolidayInput }) =>
+      id === null
+        ? api('/hr/holidays', { method: 'POST', json: data })
+        : api(`/hr/holidays/${id}`, { method: 'PUT', json: data }),
+    [['holiday-admin'], ['holidays']],
+  );
+export const useDeleteHoliday = () =>
+  useInvalidating(
+    (id: number) => api(`/hr/holidays/${id}`, { method: 'DELETE' }),
+    [['holiday-admin'], ['holidays']],
+  );

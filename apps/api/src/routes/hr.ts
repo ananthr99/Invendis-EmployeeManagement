@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { validate } from '../lib/validate';
 import { employeeUpsertSchema, holidaySchema } from '@portal/shared';
 import type { AppEnv } from '../env';
-import { fail } from '../lib/http';
+import { fail, istToday } from '../lib/http';
 import { permit } from '../middleware/auth';
 import * as employees from '../repos/employees';
 import * as holidays from '../repos/holidays';
@@ -49,10 +49,29 @@ export const hrRoutes = new Hono<AppEnv>()
     );
     return c.json({ message: `Password link emailed to ${emp!.email}.`, devLink });
   })
+  .get('/holidays', permit('holidays:write'), async (c) => {
+    const year = Number(c.req.query('year') ?? istToday().slice(0, 4));
+    return c.json(await holidays.forAdmin(c.env.DB, year));
+  })
   .post('/holidays', permit('holidays:write'), validate('json', holidaySchema), async (c) => {
-    const id = await holidays.create(c.env.DB, c.req.valid('json'));
-    await auditStmt(c.env.DB, c.get('user').id, 'holiday.created', 'holiday', id, c.req.valid('json')).run();
-    return c.json({ id }, 201);
+    const h = c.req.valid('json');
+    if (await holidays.duplicateOf(c.env.DB, h, null)) fail(409, `${h.name} is already on ${h.date}`);
+    await c.env.DB.batch([
+      ...holidays.createStmts(c.env.DB, h),
+      auditStmt(c.env.DB, c.get('user').id, 'holiday.created', 'holiday', h.date, h),
+    ]);
+    return c.json({ ok: true }, 201);
+  })
+  .put('/holidays/:id', permit('holidays:write'), validate('json', holidaySchema), async (c) => {
+    const id = Number(c.req.param('id'));
+    const h = c.req.valid('json');
+    if (!(await holidays.exists(c.env.DB, id))) fail(404, 'Holiday not found');
+    if (await holidays.duplicateOf(c.env.DB, h, id)) fail(409, `${h.name} is already on ${h.date}`);
+    await c.env.DB.batch([
+      ...holidays.updateStmts(c.env.DB, id, h),
+      auditStmt(c.env.DB, c.get('user').id, 'holiday.updated', 'holiday', id, h),
+    ]);
+    return c.json({ ok: true });
   })
   .delete('/holidays/:id', permit('holidays:write'), async (c) => {
     const id = Number(c.req.param('id'));

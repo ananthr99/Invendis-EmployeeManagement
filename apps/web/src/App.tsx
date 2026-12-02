@@ -7,6 +7,7 @@ import Approvals from './pages/Approvals';
 import Dashboard from './pages/Dashboard';
 import Holidays from './pages/Holidays';
 import Employees from './pages/hr/Employees';
+import HolidayAdmin from './pages/hr/HolidayAdmin';
 import MyLeaves from './pages/MyLeaves';
 import NotFound from './pages/NotFound';
 import Placeholder from './pages/Placeholder';
@@ -57,7 +58,7 @@ const buildRouter = () =>
           path: '/hr/holidays',
           element: (
             <RequireAccess permission="holidays:write">
-              <Placeholder title="Holiday calendar" />
+              <HolidayAdmin />
             </RequireAccess>
           ),
         },
