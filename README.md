@@ -20,7 +20,7 @@ apps/api/            Hono API: middleware → routes → services → repos (SQL
 apps/jobs/           Cron worker: sends queued emails, approval reminders
 packages/shared/     Roles, permissions, menu, Zod schemas, API types (used by web and API)
 packages/leave-rules/  Pure leave logic + tests: day count, sandwich rule, half days, proration, PL accrual, year-end, approval route
-db/migrations/       Schema: base tables → policy → transactions → views
+db/migrations/       0001 schema + views, 0002 password sign-in, 0003 job_runs (run-once jobs)
 db/seed.sql          Local data: 2026 holidays, CL/PL/ML/MAT policies, 4 demo users
 ```
 
@@ -165,13 +165,37 @@ Balances come from the ledger (`v_leave_balance`): available = credits + carry-f
 
 Every push to `main` then runs CI, applies migrations, and deploys (live in ~1–2 minutes). Backups run nightly to R2.
 
+## What HR and Admin can do
+
+| Screen                      | What it does                                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **HR → Employees**          | Add/edit in a side drawer (reporting lines, status, weekly off, roles for admins), send a password setup link, Excel import and export |
+| **HR → Holiday calendar**   | Add/edit/delete holidays for all or some locations, import a year from Excel                                                           |
+| **HR → Leave balances**     | Balance grid per employee and leave type, full ledger history, ± adjustments with a reason, import opening balances, export            |
+| **My team → Team calendar** | Month grid of the team's leave (half days, pending vs approved, weekly offs, holidays); HR can switch to everyone                      |
+| **Admin → Year-end**        | Preview and run the year close: CL lapses and is re-credited, PL carries forward (cap 45) and earns 1.5 per 20 days worked. Runs once  |
+
+Automatic: pro-rata CL when someone is confirmed (or added as permanent); ML credited monthly to women with unused days lapsing (jobs worker, idempotent through `job_runs`).
+
+**Imports** are all-or-nothing: the file is checked first (row-by-row errors), and nothing is saved unless every row is valid. Exported employee files can be edited and re-imported. Headers are matched loosely (`DOJ`, `Emp Code`, `RM Code`…) and dates can be `2026-04-13`, `13-04-2026`, `13/04/2026` or `13-Apr-2026`.
+
+## Tests
+
+```bash
+pnpm test           # everything
+pnpm --filter @portal/api test     # API integration tests only
+```
+
+- `packages/leave-rules`: day counting, sandwich rule, proration, PL accrual, year-end, working days.
+- `packages/shared`: form/API schemas and spreadsheet parsing (dates, weekly offs, header aliases).
+- `apps/api/test`: integration tests that run inside the Workers runtime (`@cloudflare/vitest-plugin`) against a real D1 with `db/migrations` + `db/seed.sql`: sign-in, approvals, permissions, HR rules, imports, year-end. They don't depend on today's date.
+
 ## Next to build
 
-- Team calendar month grid, HR employee edit drawer, Excel import/export (SheetJS), holiday admin, balances and ledger adjustments, reports.
-- Year-end processing (logic is ready and tested: `yearEnd` in `packages/leave-rules`).
-- Monthly ML credit and month-end lapse, PL accrual job.
-- Apply on behalf (Management approval step `MGMT` is already supported by the route builder).
-- API integration tests with `@cloudflare/vitest-pool-workers`.
+- Reports (leave taken by department/type/month, absenteeism) and Admin → Settings (proration, reminders, HR mailbox).
+- Apply on behalf (HR/Management; the `MGMT` approval step is already supported by the route builder).
+- Profile photo upload to R2 (the `FILES` binding and `photo_key` column exist).
+- Reminder emails: count working days only (see TODO in `apps/jobs`).
 
 ## Policy questions to confirm with HR
 
