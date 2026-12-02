@@ -6,7 +6,7 @@ import { loginSchema, type LoginInput } from '@portal/shared';
 import { ok } from '../../api/client';
 import { useLogin } from '../../api/hooks';
 import { microsoftConfigured, microsoftSignIn } from '../../auth/msal';
-import { markPasswordSignIn } from '../../auth/session';
+import { devUserAvailable, markPasswordSignIn, continueAsDevUser } from '../../auth/session';
 import { Button, ErrorText, Field, fieldClass, PasswordInput, SuccessText } from '../../components/ui';
 import { AuthShell } from './AuthShell';
 
@@ -97,6 +97,12 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           {formState.isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
+
+      {devUserAvailable() && (
+        <Button variant="ghost" onClick={continueAsDevUser} className="w-full">
+          Local dev: continue as {devUserAvailable()}
+        </Button>
+      )}
 
       <p className="text-xs text-muted">
         First time? Use <b>Forgot password</b> to set one. We will email a link to your work address.
