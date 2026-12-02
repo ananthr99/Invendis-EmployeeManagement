@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { validate } from '../lib/validate';
-import { employeeUpsertSchema, holidaySchema } from '@portal/shared';
+import { employeeUpsertSchema, holidaySchema, ledgerEntrySchema, type EmployeeLedger } from '@portal/shared';
 import type { AppEnv } from '../env';
 import { fail, istToday } from '../lib/http';
 import { permit } from '../middleware/auth';
 import * as employees from '../repos/employees';
 import * as holidays from '../repos/holidays';
+import * as leave from '../repos/leave';
+import * as ledger from '../repos/ledger';
 import { auditStmt } from '../repos/outbox';
 import { passwordHashOf } from '../repos/auth';
 import { sendPasswordLink } from '../services/authService';
@@ -48,6 +50,51 @@ export const hrRoutes = new Hono<AppEnv>()
       c.get('user').id,
     );
     return c.json({ message: `Password link emailed to ${emp!.email}.`, devLink });
+  })
+  .get('/balances', permit('ledger:adjust'), async (c) => {
+    const year = Number(c.req.query('year') ?? istToday().slice(0, 4));
+    return c.json(await ledger.balanceTable(c.env.DB, year, c.req.query('search')?.trim() || undefined));
+  })
+  .get('/balances/:employeeId', permit('ledger:adjust'), async (c) => {
+    const id = Number(c.req.param('employeeId'));
+    const year = Number(c.req.query('year') ?? istToday().slice(0, 4));
+    const emp = await employees.detail(c.env.DB, id);
+    if (!emp) fail(404, 'Employee not found');
+    const [balances, entries] = await Promise.all([
+      leave.balances(c.env.DB, id, year),
+      ledger.entries(c.env.DB, id, year),
+    ]);
+    return c.json<EmployeeLedger>({
+      employeeId: id,
+      fullName: emp!.fullName,
+      gender: emp!.gender,
+      balances,
+      entries,
+    });
+  })
+  .post('/ledger', permit('ledger:adjust'), validate('json', ledgerEntrySchema), async (c) => {
+    const e = c.req.valid('json');
+    const db = c.env.DB;
+    const emp = await employees.detail(db, e.employeeId);
+    if (!emp || emp.employmentStatus === 'exited') fail(404, 'Employee not found');
+    const policy = await leave.policy(db, e.leaveType);
+    if (!policy) fail(400, 'Unknown leave type', [{ path: 'leaveType', message: 'Unknown leave type' }]);
+    if (policy!.genderOnly && policy!.genderOnly !== emp!.gender)
+      fail(400, `${policy!.name} applies only to ${policy!.genderOnly} employees`, [
+        { path: 'leaveType', message: 'Not applicable to this employee' },
+      ]);
+    if (e.days < 0 && !policy!.allowNegative) {
+      const available = await leave.available(db, e.employeeId, e.leaveType, e.year);
+      if (available + e.days < 0)
+        fail(400, `That would leave ${available + e.days} days. ${policy!.name} can't go below zero.`, [
+          { path: 'days', message: `Available is ${available}` },
+        ]);
+    }
+    await db.batch([
+      ledger.insertStmt(db, e, istToday(), c.get('user').id),
+      auditStmt(db, c.get('user').id, `ledger.${e.entryType}`, 'employee', e.employeeId, e),
+    ]);
+    return c.json({ ok: true }, 201);
   })
   .get('/holidays', permit('holidays:write'), async (c) => {
     const year = Number(c.req.query('year') ?? istToday().slice(0, 4));

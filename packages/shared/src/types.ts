@@ -131,6 +131,35 @@ export interface EmployeeDetail extends EmployeeUpsert {
 export interface Lookups {
   departments: { id: number; name: string }[];
   locations: { id: number; name: string }[];
+  leaveTypes: { code: string; name: string; genderOnly: 'male' | 'female' | null; allowNegative: boolean }[];
+}
+
+/** One row of the HR balances table: an employee and their balance per leave type. */
+export interface BalanceRow {
+  employeeId: number;
+  fullName: string;
+  department: string | null;
+  balances: Record<string, { credited: number; used: number; pending: number; available: number }>;
+}
+
+export interface LedgerEntry {
+  id: number;
+  leaveType: string;
+  entryDate: string;
+  entryType: 'opening' | 'credit' | 'debit' | 'adjustment' | 'carry_forward' | 'lapse' | 'reversal';
+  days: number;
+  requestId: number | null;
+  note: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface EmployeeLedger {
+  employeeId: number;
+  fullName: string;
+  gender: 'male' | 'female' | 'other' | null;
+  balances: Balance[];
+  entries: LedgerEntry[];
 }
 
 /** Holiday as HR edits it. locationIds empty = applies to all locations. */

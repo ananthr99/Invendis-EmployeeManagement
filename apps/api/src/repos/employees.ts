@@ -229,12 +229,21 @@ export async function nameOf(db: D1Database, id: number | null): Promise<string 
 }
 
 export async function lookups(db: D1Database): Promise<Lookups> {
-  const [d, l] = await db.batch([
+  const [d, l, t] = await db.batch([
     db.prepare(`SELECT id, name FROM departments ORDER BY name`),
     db.prepare(`SELECT id, name FROM locations ORDER BY name`),
+    db.prepare(
+      `SELECT code, name, gender_only AS genderOnly, allow_negative AS allowNegative FROM leave_types
+       WHERE active = 1 ORDER BY rowid`,
+    ),
   ]);
   return {
     departments: (d?.results ?? []) as Lookups['departments'],
     locations: (l?.results ?? []) as Lookups['locations'],
+    leaveTypes: (
+      (t?.results ?? []) as (Omit<Lookups['leaveTypes'][number], 'allowNegative'> & {
+        allowNegative: number;
+      })[]
+    ).map((x) => ({ ...x, allowNegative: !!x.allowNegative })),
   };
 }

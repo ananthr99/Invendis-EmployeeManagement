@@ -81,6 +81,20 @@ export const holidaySchema = z.object({
   locationIds: z.array(z.number().int()).default([]), // empty = all locations
 });
 
+// HR: leave ledger entries (credits, openings and manual corrections)
+export const ledgerEntrySchema = z.object({
+  employeeId: z.number().int().positive(),
+  leaveType: z.string().min(1, 'Pick a leave type'),
+  year: z.number().int().min(2000).max(2100),
+  entryType: z.enum(['opening', 'credit', 'adjustment']),
+  days: z
+    .number({ error: 'Enter the number of days' })
+    .refine((d) => d !== 0, 'Enter a non-zero number of days')
+    .refine((d) => Math.abs(d) <= 366, 'Too many days')
+    .refine((d) => Number.isInteger(d * 2), 'Use whole or half days (e.g. 1.5)'),
+  note: z.string().trim().min(3, 'Say why (shown in the ledger)').max(300),
+});
+
 // Sign-in with email + password
 
 export const passwordSchema = z
@@ -116,6 +130,7 @@ export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
 export type ProfileUpdateInput = z.input<typeof profileUpdateSchema>;
 export type EmployeeUpsert = z.infer<typeof employeeUpsertSchema>;
 export type HolidayInput = z.infer<typeof holidaySchema>;
+export type LedgerEntryInput = z.infer<typeof ledgerEntrySchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

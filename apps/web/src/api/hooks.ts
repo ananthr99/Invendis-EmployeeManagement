@@ -5,7 +5,10 @@ import type {
   EmployeeDetail,
   EmployeeListItem,
   EmployeeUpsert,
+  BalanceRow,
+  EmployeeLedger,
   HolidayAdminRow,
+  LedgerEntryInput,
   HolidayInput,
   Lookups,
   ForgotPasswordInput,
@@ -141,4 +144,23 @@ export const useDeleteHoliday = () =>
   useInvalidating(
     (id: number) => api(`/hr/holidays/${id}`, { method: 'DELETE' }),
     [['holiday-admin'], ['holidays']],
+  );
+
+// HR: balances and ledger
+export const useBalanceTable = (y: number, search: string) =>
+  useQuery({
+    queryKey: ['balance-table', y, search],
+    queryFn: () => api<BalanceRow[]>(`/hr/balances?year=${y}&search=${encodeURIComponent(search)}`),
+    placeholderData: (prev) => prev,
+  });
+export const useEmployeeLedger = (id: number | null, y: number) =>
+  useQuery({
+    queryKey: ['ledger', id, y],
+    queryFn: () => api<EmployeeLedger>(`/hr/balances/${id}?year=${y}`),
+    enabled: id !== null,
+  });
+export const useAddLedgerEntry = () =>
+  useInvalidating(
+    (d: LedgerEntryInput) => api('/hr/ledger', { method: 'POST', json: d }),
+    [['balance-table'], ['ledger'], ['balances']],
   );

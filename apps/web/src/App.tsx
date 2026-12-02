@@ -6,6 +6,7 @@ import ApplyLeave from './pages/ApplyLeave';
 import Approvals from './pages/Approvals';
 import Dashboard from './pages/Dashboard';
 import Holidays from './pages/Holidays';
+import Balances from './pages/hr/Balances';
 import Employees from './pages/hr/Employees';
 import HolidayAdmin from './pages/hr/HolidayAdmin';
 import MyLeaves from './pages/MyLeaves';
@@ -66,7 +67,7 @@ const buildRouter = () =>
           path: '/hr/balances',
           element: (
             <RequireAccess permission="ledger:adjust">
-              <Placeholder title="Leave balances" />
+              <Balances />
             </RequireAccess>
           ),
         },
