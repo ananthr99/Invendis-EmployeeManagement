@@ -1,4 +1,4 @@
-import type { Holiday, HolidayInput } from '@portal/shared';
+import type { Holiday, HolidayAdminRow, HolidayInput } from '@portal/shared';
 
 interface Row {
   id: number;
@@ -52,17 +52,68 @@ export async function datesFor(
   return new Set(results.map((r) => r.d));
 }
 
-export async function create(db: D1Database, h: HolidayInput): Promise<number> {
-  const row = await db
-    .prepare(`INSERT INTO holidays (holiday_date, year, name, applies_all) VALUES (?, ?, ?, ?) RETURNING id`)
-    .bind(h.date, Number(h.date.slice(0, 4)), h.name, h.locationIds.length === 0 ? 1 : 0)
+/** Holidays of a year for the HR admin screen, with the location ids they apply to (empty = all). */
+export async function forAdmin(db: D1Database, year: number): Promise<HolidayAdminRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT h.id, h.holiday_date AS date, h.name, h.applies_all AS appliesAll, group_concat(hl.location_id) AS ids
+       FROM holidays h LEFT JOIN holiday_locations hl ON hl.holiday_id = h.id
+       WHERE h.year = ? GROUP BY h.id ORDER BY h.holiday_date`,
+    )
+    .bind(year)
+    .all<{ id: number; date: string; name: string; appliesAll: number; ids: string | null }>();
+  return results.map((r) => ({
+    id: r.id,
+    date: r.date,
+    name: r.name,
+    locationIds: r.appliesAll ? [] : (r.ids?.split(',').map(Number) ?? []),
+  }));
+}
+
+export async function exists(db: D1Database, id: number): Promise<boolean> {
+  return (await db.prepare(`SELECT 1 FROM holidays WHERE id = ?`).bind(id).first()) !== null;
+}
+
+/** Another holiday with the same date and name (the table's unique key). */
+export async function duplicateOf(db: D1Database, h: HolidayInput, exceptId: number | null) {
+  const r = await db
+    .prepare(`SELECT id FROM holidays WHERE holiday_date = ? AND name = ? COLLATE NOCASE AND id IS NOT ?`)
+    .bind(h.date, h.name, exceptId)
     .first<{ id: number }>();
-  const id = row!.id;
-  if (h.locationIds.length)
-    await db.batch(
-      h.locationIds.map((l) => db.prepare(`INSERT INTO holiday_locations VALUES (?, ?)`).bind(id, l)),
-    );
-  return id;
+  return r?.id ?? null;
+}
+
+const locationStmts = (db: D1Database, idSql: string, idArgs: unknown[], locationIds: number[]) =>
+  locationIds.map((l) =>
+    db
+      .prepare(`INSERT INTO holiday_locations (holiday_id, location_id) VALUES (${idSql}, ?)`)
+      .bind(...idArgs, l),
+  );
+
+/** Insert + its locations as one batch (one transaction). */
+export function createStmts(db: D1Database, h: HolidayInput) {
+  return [
+    db
+      .prepare(`INSERT INTO holidays (holiday_date, year, name, applies_all) VALUES (?, ?, ?, ?)`)
+      .bind(h.date, Number(h.date.slice(0, 4)), h.name, h.locationIds.length === 0 ? 1 : 0),
+    // Look the new row up by its unique key, so this works inside the same batch.
+    ...locationStmts(
+      db,
+      `(SELECT id FROM holidays WHERE holiday_date = ? AND name = ?)`,
+      [h.date, h.name],
+      h.locationIds,
+    ),
+  ];
+}
+
+export function updateStmts(db: D1Database, id: number, h: HolidayInput) {
+  return [
+    db
+      .prepare(`UPDATE holidays SET holiday_date = ?, year = ?, name = ?, applies_all = ? WHERE id = ?`)
+      .bind(h.date, Number(h.date.slice(0, 4)), h.name, h.locationIds.length === 0 ? 1 : 0, id),
+    db.prepare(`DELETE FROM holiday_locations WHERE holiday_id = ?`).bind(id),
+    ...locationStmts(db, '?', [id], h.locationIds),
+  ];
 }
 
 export const removeStmt = (db: D1Database, id: number) =>

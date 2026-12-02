@@ -3,7 +3,9 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { can, type Permission } from '@portal/shared';
 import type { AppEnv } from '../env';
 import { fail } from '../lib/http';
+import { sessionEmail } from '../repos/auth';
 import * as employees from '../repos/employees';
+import { sessionIdHash } from '../services/authService';
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
@@ -23,24 +25,33 @@ function emailFrom(p: JWTPayload): string | null {
 }
 
 /**
- * Resolves the signed-in employee and their roles.
- * Local development only: the X-Dev-User header (an employee email) replaces the Entra token.
+ * Resolves the signed-in employee and their roles. Accepts, in order:
+ * 1. Local development only: the X-Dev-User header (an employee email).
+ * 2. A Microsoft Entra ID access token (Authorization: Bearer ...).
+ * 3. A portal session cookie from email + password sign-in.
  */
 export const authenticate = createMiddleware<AppEnv>(async (c, next) => {
   let email: string | null = null;
   const devUser = c.req.header('x-dev-user');
+  const authz = c.req.header('authorization') ?? '';
+  const bearer = authz.startsWith('Bearer ') ? authz.slice(7) : null;
 
   if (devUser && c.env.ENVIRONMENT === 'local') {
     email = devUser.toLowerCase();
-  } else {
-    const auth = c.req.header('authorization') ?? '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    if (!token) fail(401, 'Sign in required');
+    c.set('authMethod', 'dev');
+  } else if (bearer) {
     try {
-      email = emailFrom(await verifyEntraToken(token!, c.env.ENTRA_TENANT_ID, c.env.ENTRA_CLIENT_ID));
+      email = emailFrom(await verifyEntraToken(bearer, c.env.ENTRA_TENANT_ID, c.env.ENTRA_CLIENT_ID));
     } catch {
       fail(401, 'Invalid or expired sign-in');
     }
+    c.set('authMethod', 'microsoft');
+  } else {
+    const sid = await sessionIdHash(c);
+    if (!sid) fail(401, 'Sign in required');
+    email = await sessionEmail(c.env.DB, sid!);
+    if (!email) fail(401, 'Your session has expired. Please sign in again.');
+    c.set('authMethod', 'password');
   }
   if (!email) fail(401, 'No email in token');
 

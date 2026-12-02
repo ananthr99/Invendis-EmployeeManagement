@@ -1,0 +1,4 @@
+# Keep LF everywhere (Prettier expects it), whatever core.autocrlf says on Windows.
+* text=auto eol=lf
+*.png binary
+*.svg text eol=lf

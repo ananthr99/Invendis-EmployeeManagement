@@ -3,7 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router';
 import { leaveApplySchema, leaveDraftSchema, type LeaveApply } from '@portal/shared';
-import { ApiError } from '../api/client';
+import { ApiError, ok } from '../api/client';
 import { useApply, useLeaveTypes, useMe, usePreview } from '../api/hooks';
 import {
   Button,
@@ -52,7 +52,7 @@ export default function ApplyLeave() {
 
   const blocked = preview.data?.issues.some((i) => i.severity === 'block') ?? true;
   const onSubmit = handleSubmit(async (v) => {
-    await apply.mutateAsync({ ...v, to: v.to || v.from });
+    if (!(await ok(apply.mutateAsync({ ...v, to: v.to || v.from })))) return;
     const first = preview.data?.route[0];
     const who = first ? (first.approverName ?? ROLE_LABEL[first.role] ?? first.role) : 'your approver';
     navigate('/leaves', { state: { flash: `Leave request submitted. It's now waiting for ${who}.` } });

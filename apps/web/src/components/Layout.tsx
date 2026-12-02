@@ -1,7 +1,8 @@
+import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import type { NavItem } from '@portal/shared';
 import { useApprovals, useMe } from '../api/hooks';
-import { signOut } from '../auth/msal';
+import { signOut } from '../auth/session';
 import { Button, cx, ErrorText, Loading } from './ui';
 
 function ApprovalCount() {
@@ -55,7 +56,7 @@ export function Layout() {
           </div>
           <div>
             <div className="font-bold text-white">Invendis</div>
-            <div className="text-xs text-slate-400">People Portal</div>
+            <div className="text-xs text-slate-400">Employee Portal</div>
           </div>
         </div>
         <nav aria-label="Main" className="flex grow flex-col gap-5">
@@ -91,14 +92,17 @@ export function Layout() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+            className="shrink-0 rounded-md px-2 py-1 text-xs whitespace-nowrap text-slate-300 hover:bg-white/10"
           >
             Sign out
           </button>
         </div>
       </aside>
       <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 px-6 py-7 md:px-9">
-        <Outlet />
+        {/* Pages are code-split: keep the sidebar while one loads. */}
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

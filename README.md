@@ -1,16 +1,16 @@
-# Invendis People Portal
+# Invendis Employee Portal
 
 Internal employee portal: profile, holidays, leave balances, apply leave, multi-step approvals (RM → HOD → HR), HR administration.
 
-| Layer    | Tech                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------- |
-| UI       | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form + Zod      |
-| API      | Hono on Cloudflare Pages Functions (`apps/web/functions/api` → `apps/api`)               |
-| Database | Cloudflare D1 (SQLite), plain SQL migrations + views in `db/`                            |
-| Files    | Cloudflare R2 (profile photos, uploads)                                                  |
-| Sign-in  | Microsoft Entra ID (MSAL.js in the browser, `jose` token check in the API)               |
-| Email    | Microsoft Graph `sendMail`, via the `email_outbox` table and the `apps/jobs` cron worker |
-| CI/CD    | GitHub Actions → Cloudflare (`.github/workflows`)                                        |
+| Layer    | Tech                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------- |
+| UI       | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form + Zod         |
+| API      | Hono on Cloudflare Pages Functions (`apps/web/functions/api` → `apps/api`)                  |
+| Database | Cloudflare D1 (SQLite), plain SQL migrations + views in `db/`                               |
+| Files    | Cloudflare R2 (profile photos, uploads)                                                     |
+| Sign-in  | Microsoft Entra ID (MSAL.js + `jose`) **or** work email + password (PBKDF2, session cookie) |
+| Email    | Microsoft Graph `sendMail`, via the `email_outbox` table and the `apps/jobs` cron worker    |
+| CI/CD    | GitHub Actions → Cloudflare (`.github/workflows`)                                           |
 
 ## Repository layout
 
@@ -20,7 +20,7 @@ apps/api/            Hono API: middleware → routes → services → repos (SQL
 apps/jobs/           Cron worker: sends queued emails, approval reminders
 packages/shared/     Roles, permissions, menu, Zod schemas, API types (used by web and API)
 packages/leave-rules/  Pure leave logic + tests: day count, sandwich rule, half days, proration, PL accrual, year-end, approval route
-db/migrations/       Schema: base tables → policy → transactions → views
+db/migrations/       0001 schema + views, 0002 password sign-in, 0003 job_runs (run-once jobs)
 db/seed.sql          Local data: 2026 holidays, CL/PL/ML/MAT policies, 4 demo users
 ```
 
@@ -35,7 +35,7 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm dev                                # UI http://localhost:5173, API http://localhost:8788
 ```
 
-Locally there is no Microsoft sign-in: `VITE_DEV_USER` in `apps/web/.env.local` picks the seeded user you act as.
+Locally there is no Microsoft sign-in: `VITE_DEV_USER` in `apps/web/.env.local` picks the seeded user you act as. To try the real sign-in page instead, set `VITE_DEV_USER=` (empty) and sign in with any demo email below and the password `Portal@2026`.
 
 | Email                       | What you see                                       |
 | --------------------------- | -------------------------------------------------- |
@@ -50,15 +50,30 @@ Change the value and restart `pnpm dev` to switch users.
 
 Other commands: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format`, `pnpm --filter @portal/jobs dev` (then open `http://localhost:8787/__scheduled` to trigger the cron).
 
+## Sign-in
+
+The sign-in page offers two options. Both end up as the same signed-in employee, roles and permissions.
+
+| Option               | How it works                                                                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Microsoft**        | MSAL.js redirect to Entra ID; the API verifies the access token (`Authorization: Bearer`). Disabled until `VITE_ENTRA_*` hold real IDs.                                                                                |
+| **Email + password** | `POST /api/auth/login` checks a PBKDF2-SHA256 hash (`employee_credentials`) and sets an HttpOnly, `SameSite=Strict` cookie (12 h). Only the SHA-256 of the session token is stored (`sessions`), so it can be revoked. |
+
+- **Getting a password:** nobody types a password for someone else. The employee clicks _Forgot password_ (or HR uses _Send password link_), which emails a one-time link: 72 h for a first-time setup, 1 h for a reset. Locally the link is shown on screen because emails aren't sent.
+- **Protection:** 5 wrong passwords lock the account for 15 minutes. Errors never reveal whether an email exists. Resetting a password signs out every device; changing it signs out every other device.
+- **Exited employees** can't sign in by either method, and their sessions stop working immediately.
+- **Profile → Sign-in & security:** change your password, or (if you signed in with Microsoft) set one.
+
 ## How the UI, API and database talk to each other
 
 ```
 Browser (React, :5173)
   │  hooks.ts (TanStack Query) → client.ts api()  adds  Authorization: Bearer <Entra token>
+  │                                              or relies on the session cookie (email + password)
   │                                              (local: X-Dev-User: <email> instead)
   ▼  fetch('/api/...')   — Vite proxies /api → :8788 locally; same origin in production
 Cloudflare Pages Function  apps/web/functions/api/[[route]].ts  → Hono app (apps/api)
-  │  middleware/auth.ts  verify token → find active employee by email → roles from v_employee_roles
+  │  middleware/auth.ts  Entra token or session cookie → active employee by email → roles (v_employee_roles)
   │  routes/*            permit('<permission>') + validate(zod schema from @portal/shared)
   │  services/*          business rules (@portal/leave-rules: day count, policy checks, approval route)
   │  repos/*             plain SQL with bound parameters; multi-statement writes use DB.batch() (atomic)
@@ -150,13 +165,37 @@ Balances come from the ledger (`v_leave_balance`): available = credits + carry-f
 
 Every push to `main` then runs CI, applies migrations, and deploys (live in ~1–2 minutes). Backups run nightly to R2.
 
+## What HR and Admin can do
+
+| Screen                      | What it does                                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **HR → Employees**          | Add/edit in a side drawer (reporting lines, status, weekly off, roles for admins), send a password setup link, Excel import and export |
+| **HR → Holiday calendar**   | Add/edit/delete holidays for all or some locations, import a year from Excel                                                           |
+| **HR → Leave balances**     | Balance grid per employee and leave type, full ledger history, ± adjustments with a reason, import opening balances, export            |
+| **My team → Team calendar** | Month grid of the team's leave (half days, pending vs approved, weekly offs, holidays); HR can switch to everyone                      |
+| **Admin → Year-end**        | Preview and run the year close: CL lapses and is re-credited, PL carries forward (cap 45) and earns 1.5 per 20 days worked. Runs once  |
+
+Automatic: pro-rata CL when someone is confirmed (or added as permanent); ML credited monthly to women with unused days lapsing (jobs worker, idempotent through `job_runs`).
+
+**Imports** are all-or-nothing: the file is checked first (row-by-row errors), and nothing is saved unless every row is valid. Exported employee files can be edited and re-imported. Headers are matched loosely (`DOJ`, `Emp Code`, `RM Code`…) and dates can be `2026-04-13`, `13-04-2026`, `13/04/2026` or `13-Apr-2026`.
+
+## Tests
+
+```bash
+pnpm test           # everything
+pnpm --filter @portal/api test     # API integration tests only
+```
+
+- `packages/leave-rules`: day counting, sandwich rule, proration, PL accrual, year-end, working days.
+- `packages/shared`: form/API schemas and spreadsheet parsing (dates, weekly offs, header aliases).
+- `apps/api/test`: integration tests that run inside the Workers runtime (`@cloudflare/vitest-plugin`) against a real D1 with `db/migrations` + `db/seed.sql`: sign-in, approvals, permissions, HR rules, imports, year-end. They don't depend on today's date.
+
 ## Next to build
 
-- Team calendar month grid, HR employee edit drawer, Excel import/export (SheetJS), holiday admin, balances and ledger adjustments, reports.
-- Year-end processing (logic is ready and tested: `yearEnd` in `packages/leave-rules`).
-- Monthly ML credit and month-end lapse, PL accrual job.
-- Apply on behalf (Management approval step `MGMT` is already supported by the route builder).
-- API integration tests with `@cloudflare/vitest-pool-workers`.
+- Reports (leave taken by department/type/month, absenteeism) and Admin → Settings (proration, reminders, HR mailbox).
+- Apply on behalf (HR/Management; the `MGMT` approval step is already supported by the route builder).
+- Profile photo upload to R2 (the `FILES` binding and `photo_key` column exist).
+- Reminder emails: count working days only (see TODO in `apps/jobs`).
 
 ## Policy questions to confirm with HR
 

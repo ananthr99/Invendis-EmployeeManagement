@@ -6,6 +6,7 @@ import {
   hasBlocking,
   plEarned,
   prorateAnnual,
+  workingDays,
   yearEnd,
   type LeavePolicy,
 } from './index';
@@ -192,5 +193,20 @@ describe('checkPolicy', () => {
       count: working('2026-12-04', '2026-12-04'),
     });
     expect(issues.map((x) => x.code)).toContain('advance');
+  });
+});
+
+describe('workingDays', () => {
+  it('Dec 2026 with Sat/Sun off and Christmas: 23 weekdays - 1 holiday = 22', () => {
+    expect(workingDays('2026-12-01', '2026-12-31', satSun, new Set(['2026-12-25']))).toBe(22);
+  });
+  it('whole 2026, Sat/Sun off, no holidays: 261', () => {
+    expect(workingDays('2026-01-01', '2026-12-31', satSun, new Set())).toBe(261);
+  });
+  it('Sunday-only weekly off counts Saturdays', () => {
+    expect(workingDays('2026-12-05', '2026-12-06', [0], new Set())).toBe(1);
+  });
+  it('empty when the range is reversed', () => {
+    expect(workingDays('2026-12-02', '2026-12-01', satSun, new Set())).toBe(0);
   });
 });
